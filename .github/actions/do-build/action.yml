@@ -57,12 +57,14 @@ runs:
         name: github_build_artifact_${{ inputs.arch }}
         path: upload_part_build/
         overwrite: true
+        retention-days: 2
     - name: Upload logs
       uses: actions/upload-artifact@v4
       with:
         name: github_build_logs_${{ inputs.arch }}
         path: upload_logs/
         overwrite: true
+        retention-days: 1
     - name: Upload disk-image and hash file as artifact after build
       if: ${{ steps.build.outputs.status == 'finished' }}
       uses: actions/upload-artifact@v4
@@ -72,3 +74,4 @@ runs:
           ${{ steps.bake.outputs.deltas }}
           ./release_asset/${{ steps.bake.outputs.file_name }}
           ./${{ steps.bake.outputs.file_name }}.hashes.md
+        retention-days: 3

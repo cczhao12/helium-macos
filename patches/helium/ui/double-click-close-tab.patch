@@ -1,0 +1,16 @@
+--- a/chrome/browser/ui/views/tabs/tab.cc
++++ b/chrome/browser/ui/views/tabs/tab.cc
+@@ -816,6 +816,13 @@
+       }
+     }
+   } else if (event.IsOnlyLeftMouseButton() &&
++             event.GetClickCount() == 2 && !closing_ &&
++             !(event.IsShiftDown() || shift_pressed_on_mouse_down_) &&
++             !IsSelectionModifierDown(event) &&
++             HitTestPoint(event.location())) {
++    // Helium: close the tab when the user double-clicks it.
++    controller_->CloseTab(this, CloseTabSource::kFromMouse);
++  } else if (event.IsOnlyLeftMouseButton() &&
+              !(event.IsShiftDown() || shift_pressed_on_mouse_down_) &&
+              !IsSelectionModifierDown(event)) {
+     // If the tab was already selected mouse pressed doesn't change the

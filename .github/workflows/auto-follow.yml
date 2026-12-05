@@ -1,0 +1,120 @@
+name: Auto-follow Helium releases
+
+on:
+  schedule:
+    # Daily. GitHub may delay scheduled runs during busy periods.
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: helium-auto-follow
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync latest upstream release
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+      tag: ${{ steps.check.outputs.tag }}
+      ref: auto-follow
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check upstream release
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo imputnet/helium-macos --json tagName --jq .tagName)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          git fetch origin auto-follow || true
+          if git show-ref --verify --quiet refs/remotes/origin/auto-follow; then
+            current=$(git show origin/auto-follow:.github/last-built-version.txt 2>/dev/null || true)
+          else
+            current=""
+          fi
+
+          if [ "$tag" = "$current" ]; then
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            echo "Already built $tag"
+          else
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            echo "New upstream release: $tag"
+          fi
+
+      - name: Merge upstream tag into auto-follow branch
+        if: steps.check.outputs.should_build == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${{ steps.check.outputs.tag }}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B auto-follow origin/main
+          git fetch --no-tags https://github.com/imputnet/helium-macos.git \
+            "+refs/tags/${tag}:refs/tags/${tag}"
+
+          if ! git merge --no-edit "refs/tags/${tag}"; then
+            git merge --abort || true
+            title="Auto-follow blocked: ${tag}"
+            body="Upstream ${tag} conflicts with this fork's patches or workflow changes. Resolve the conflict manually, then push auto-follow or re-run the workflow."
+            existing=$(gh issue list --repo "$GITHUB_REPOSITORY" \
+              --state open --search "$title" --json number \
+              --jq '.[0].number // empty')
+            if [ -z "$existing" ]; then
+              gh issue create --repo "$GITHUB_REPOSITORY" \
+                --title "$title" --body "$body"
+            fi
+            exit 1
+          fi
+
+          git push --force-with-lease origin auto-follow
+
+  build:
+    name: Build arm64 binary
+    needs: sync
+    if: needs.sync.outputs.should_build == 'true'
+    uses: ./.github/workflows/building.yml
+    secrets: inherit
+    with:
+      arch: arm64
+      os: macos-latest
+      ref: ${{ needs.sync.outputs.ref }}
+
+  record:
+    name: Record built version
+    needs: [sync, build]
+    if: needs.sync.outputs.should_build == 'true' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout auto-follow branch
+        uses: actions/checkout@v4
+        with:
+          ref: auto-follow
+          fetch-depth: 1
+
+      - name: Write built version
+        run: |
+          set -euo pipefail
+          echo "${{ needs.sync.outputs.tag }}" > .github/last-built-version.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/last-built-version.txt
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "chore: record built upstream ${{ needs.sync.outputs.tag }}"
+          git push origin HEAD:auto-follow

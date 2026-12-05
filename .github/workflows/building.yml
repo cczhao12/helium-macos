@@ -16,6 +16,10 @@ on:
       os:
         required: true
         type: string
+      ref:
+        required: false
+        type: string
+        default: ""
 
 jobs:
   retrieve-resources:
@@ -27,6 +31,7 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
+          ref: ${{ inputs.ref || github.sha }}
       - uses: ./.github/actions/prepare-environment
       - name: Download and unpack required resources
         run: |
@@ -41,6 +46,7 @@ jobs:
         with:
           name: helium_macos_resources_${{ inputs.arch }}
           path: upload_build_resources/
+          retention-days: 1
 
   build_job_01:
     needs: retrieve-resources
@@ -49,6 +55,7 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
 
   build_job_02:
     needs: build_job_01
@@ -58,6 +65,7 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
       resume: true
 
   build_job_03:
@@ -68,6 +76,7 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
       resume: true
 
   build_job_04:
@@ -78,6 +87,7 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
       resume: true
 
   build_job_05:
@@ -88,6 +98,7 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
       resume: true
 
   build_job_06:
@@ -98,6 +109,7 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
       resume: true
 
   build_job_07:
@@ -108,6 +120,7 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
       resume: true
 
   build_job_08:
@@ -118,6 +131,7 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
       resume: true
 
   build_job_09:
@@ -128,6 +142,7 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
       resume: true
 
   build_job_10:
@@ -138,4 +153,5 @@ jobs:
     with:
       arch: ${{ inputs.arch }}
       os: ${{ inputs.os }}
+      ref: ${{ inputs.ref }}
       resume: true

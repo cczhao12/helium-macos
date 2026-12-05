@@ -1,1 +1,3 @@
 helium/macos/updater/sparkle-sources.patch
+helium/ui/double-click-close-tab.patch
+helium/macos/fullscreen-menubar-top-container-offset.patch
