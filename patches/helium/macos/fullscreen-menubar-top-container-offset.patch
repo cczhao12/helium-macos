@@ -1,0 +1,83 @@
+--- a/chrome/browser/ui/views/frame/browser_frame_view.h
++++ b/chrome/browser/ui/views/frame/browser_frame_view.h
+@@ -110,6 +110,10 @@
+   // may match this value in all cases.
+   virtual int GetRestoredWindowCornerRadius() const;
+ 
++  // Returns the extra top offset for the top container when the macOS menu
++  // bar is revealed in fullscreen. Zero on other platforms.
++  virtual int GetTopUIFullscreenOffset() const { return 0; }
++
+   // Returns the inset from the top of the window to the top of the client
+   // view. For a tabbed browser, this is the space occupied by the tab strip.
+   // For popup windows, this is the toolbar. For app windows, this is the
+--- a/chrome/browser/ui/views/frame/browser_frame_view_mac.h
++++ b/chrome/browser/ui/views/frame/browser_frame_view_mac.h
+@@ -63,6 +63,7 @@
+   // historical resasons. This method returns a best guess at the version-
+   // specific corner radius when the window isn't fullscreen.
+   int GetRestoredWindowCornerRadius() const override;
++  int GetTopUIFullscreenOffset() const override;
+ 
+   // views::FrameView:
+   gfx::Rect GetBoundsForClientView() const override;
+--- a/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
++++ b/chrome/browser/ui/views/frame/browser_frame_view_mac.mm
+@@ -679,6 +679,10 @@
+          (menu_bar_height + title_bar_height);
+ }
+ 
++int BrowserFrameViewMac::GetTopUIFullscreenOffset() const {
++  return TopUIFullscreenYOffset();
++}
++
+ void BrowserFrameViewMac::LayoutWindowControlsOverlay() {
+   const int frame_available_height =
+       GetBrowserView()->GetWebAppFrameToolbarPreferredSize().height() +
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h
+@@ -59,6 +59,7 @@
+   virtual OrganizerPanelLocation GetOrganizerPanelLocation() const = 0;
+   virtual bool IsTopControlsSlideBehaviorEnabled() const = 0;
+   virtual float GetTopControlsSlideBehaviorShownRatio() const = 0;
++  virtual int GetTopUIFullscreenOffset() const { return 0; }
+   virtual bool IsZenModeEnabledForLayout() const = 0;
+   virtual float GetTopChromeRevealRatio() const = 0;
+   virtual float GetSideChromeRevealRatio() const = 0;
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.h
+@@ -43,6 +43,7 @@
+   OrganizerPanelLocation GetOrganizerPanelLocation() const override;
+   bool IsTopControlsSlideBehaviorEnabled() const override;
+   float GetTopControlsSlideBehaviorShownRatio() const override;
++  int GetTopUIFullscreenOffset() const override;
+   bool IsZenModeEnabledForLayout() const override;
+   float GetTopChromeRevealRatio() const override;
+   float GetSideChromeRevealRatio() const override;
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_delegate_impl.cc
+@@ -238,6 +238,11 @@
+   return browser_view_->GetTopControlsSlideBehaviorShownRatio();
+ }
+ 
++int BrowserViewLayoutDelegateImpl::GetTopUIFullscreenOffset() const {
++  const BrowserFrameView* const frame = GetFrameView();
++  return frame ? frame->GetTopUIFullscreenOffset() : 0;
++}
++
+ bool BrowserViewLayoutDelegateImpl::IsZenModeEnabledForLayout() const {
+   return browser_view_->IsZenModeEnabledForLayout();
+ }
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout_impl.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_impl.cc
+@@ -206,6 +206,10 @@
+                      gfx::Size(local_bounds.width(), 0));
+   }
+ 
++  // The macOS menu bar overlays the browser in fullscreen. Keep the top
++  // container below it without changing the content area.
++  top += delegate().GetTopUIFullscreenOffset();
++
+   // In certain circumstances, the top container bounds require adjustment.
+   if (delegate().IsTopControlsSlideBehaviorEnabled()) {
+     // In slide mode, if the top container is hidden completely, it is placed
