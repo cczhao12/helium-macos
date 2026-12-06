@@ -6,11 +6,24 @@
  
 +  // Returns the extra top offset for the top container when the macOS menu
 +  // bar is revealed in fullscreen. Zero on other platforms.
-+  virtual int GetTopUIFullscreenOffset() const { return 0; }
++  virtual int GetTopUIFullscreenOffset() const;
 +
    // Returns the inset from the top of the window to the top of the client
    // view. For a tabbed browser, this is the space occupied by the tab strip.
    // For popup windows, this is the toolbar. For app windows, this is the
+--- a/chrome/browser/ui/views/frame/browser_frame_view.cc
++++ b/chrome/browser/ui/views/frame/browser_frame_view.cc
+@@ -189,6 +189,10 @@
+   return GetLayoutConstant(LayoutConstant::kToolbarCornerRadius);
+ }
+ 
++int BrowserFrameView::GetTopUIFullscreenOffset() const {
++  return 0;
++}
++
+ void BrowserFrameView::UpdateFullscreenTopUI() {}
+ 
+ bool BrowserFrameView::ShouldHideTopUIInFullscreen() const {
 --- a/chrome/browser/ui/views/frame/browser_frame_view_mac.h
 +++ b/chrome/browser/ui/views/frame/browser_frame_view_mac.h
 @@ -63,6 +63,7 @@
@@ -40,7 +53,7 @@
    virtual OrganizerPanelLocation GetOrganizerPanelLocation() const = 0;
    virtual bool IsTopControlsSlideBehaviorEnabled() const = 0;
    virtual float GetTopControlsSlideBehaviorShownRatio() const = 0;
-+  virtual int GetTopUIFullscreenOffset() const { return 0; }
++  virtual int GetTopUIFullscreenOffset() const;
    virtual bool IsZenModeEnabledForLayout() const = 0;
    virtual float GetTopChromeRevealRatio() const = 0;
    virtual float GetSideChromeRevealRatio() const = 0;
@@ -81,3 +94,16 @@
    // In certain circumstances, the top container bounds require adjustment.
    if (delegate().IsTopControlsSlideBehaviorEnabled()) {
      // In slide mode, if the top container is hidden completely, it is placed
+--- a/chrome/browser/ui/views/frame/layout/browser_view_layout.cc
++++ b/chrome/browser/ui/views/frame/layout/browser_view_layout.cc
+@@ -44,6 +44,10 @@
+ BrowserViewLayoutViews::~BrowserViewLayoutViews() noexcept = default;
+ 
+ constexpr int BrowserViewLayout::kMainBrowserContentsMinimumWidth;
++
++int BrowserViewLayoutDelegate::GetTopUIFullscreenOffset() const {
++  return 0;
++}
+ 
+ class BrowserViewLayout::BrowserModalDialogHostViews
+     : public WebContentsModalDialogHost,
